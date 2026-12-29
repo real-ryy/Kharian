@@ -1,5 +1,8 @@
 {
   "appId": "com.kharian.app",
   "appName": "Kharian",
-  "webDir": "www"
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force"
+  }
 }
