@@ -1,5 +1,5 @@
-const CACHE = 'kharian-v1';
-const FILES = ['./', 'index.html', 'manifest.json', 'icon-192%20(1).png', 'icon-512%20(1).png'];
+const CACHE = 'kharian-v2';
+const FILES = ['./', 'index.html', 'style.css', 'alarm.js', 'hasil.js', 'ai.js', 'catatan.js', 'manifest.json', 'icon-192%20(1).png', 'icon-512%20(1).png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => {})))));
