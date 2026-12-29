@@ -3,9 +3,14 @@ const $ = id => document.getElementById(id);
 let data = [], editId = null;
 
 try { data = JSON.parse(localStorage.getItem(KUNCI)) || []; } catch (e) { data = []; }
+window.dataKharian = data;
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
-const simpanData = () => { localStorage.setItem(KUNCI, JSON.stringify(data)); Alarm.sinkron(data); };
+const simpanData = () => {
+  localStorage.setItem(KUNCI, JSON.stringify(data));
+  window.dataKharian = data;
+  Alarm.sinkron(data);
+};
 const tglLokal = () => {
   const d = new Date();
   return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -36,6 +41,9 @@ function ket(c, s) {
 }
 
 function tampil() {
+  data.forEach(c => { if (c.akhir && c.akhir <= Date.now()) Hasil.arsipkan(c); });
+  AI.render();
+
   const list = data.filter(c => c.tanggal === $('tanggal').value).sort((a, b) => a.jam.localeCompare(b.jam));
   $('sesiInfo').textContent = 'Belum ada catatan untuk tanggal ini.';
   $('sesiInfo').hidden = list.length > 0;
