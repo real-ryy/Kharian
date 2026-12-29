@@ -1,4 +1,4 @@
- // Alarm Kharian: jadwal notifikasi dengan nada alarm dan getar lewat Capacitor (hanya di aplikasi Android).
+// Alarm Kharian: jadwal notifikasi dengan nada alarm dan getar lewat Capacitor (hanya di aplikasi Android).
 const Alarm = (() => {
   const SALURAN = 'alarm-kharian-2';
   const SALURAN_LAMA = 'alarm-kharian-1';
