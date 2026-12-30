@@ -1,59 +1,59 @@
-// Hasil: ringkasan kegiatan yang sudah selesai, disimpan permanen di riwayat.
-const Hasil = (() => {
-  const KUNCI_RIWAYAT = 'kharian-riwayat';
-  const HARI = 86400000;
-  const batas = { 'Kegiatan': 0, '1 Hari': 1, '1 Minggu': 7, '1 Bulan': 30, '1 Tahun': 365 };
-  let riwayat = [];
+// Tab Hasil: merangkum kegiatan yang sudah selesai, dihitung langsung dari catatan.
+(() => {
   let periode = 'Kegiatan';
-  try { riwayat = JSON.parse(localStorage.getItem(KUNCI_RIWAYAT)) || []; } catch (e) { riwayat = []; }
-
-  const mulaiMs = c => new Date(c.tanggal + 'T' + c.jam).getTime();
-  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const tglLokal = () => {
-    const d = new Date();
-    return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const tgl = (d, opsi) => d.toLocaleDateString('id-ID', opsi);
+  const pendek = { day: 'numeric', month: 'short', year: 'numeric' };
+  const panjang = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+  const durasi = c => Math.max(0, Math.round((c.akhir - mulaiMs(c)) / 60000));
+  const teksDurasi = menit => {
+    const j = Math.floor(menit / 60), m = menit % 60;
+    return [j && `${j} jam`, (m || !j) && `${m} menit`].filter(Boolean).join(' ');
   };
+  const kotak = isi => `<div class="box">${isi}</div>`;
+  const baris = (judul, ...rinci) =>
+    `<div class="baris isi"><b>${esc(judul)}</b>${rinci.filter(Boolean).map(r => `<small>${esc(r)}</small>`).join('')}</div>`;
 
-  function arsipkan(c) {
-    if (!c.akhir || c.akhir > Date.now() || riwayat.some(r => r.id === c.id)) return;
-    riwayat.push({ id: c.id, nama: c.nama, tanggal: c.tanggal, mulai: mulaiMs(c), akhir: c.akhir });
-    localStorage.setItem(KUNCI_RIWAYAT, JSON.stringify(riwayat));
+  // Kunci dan judul kelompok sesuai periode. Minggu dimulai hari Senin.
+  function kelompok(c) {
+    const d = new Date(c.tanggal + 'T00:00');
+    if (periode === '1 Hari') return [c.tanggal, tgl(d, panjang)];
+    if (periode === '1 Bulan') return [c.tanggal.slice(0, 7), tgl(d, { month: 'long', year: 'numeric' })];
+    if (periode === '1 Tahun') return [c.tanggal.slice(0, 4), c.tanggal.slice(0, 4)];
+    d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    const minggu = new Date(d);
+    minggu.setDate(d.getDate() + 6);
+    return [d.getTime(), `${tgl(d, pendek)} sampai ${tgl(minggu, pendek)}`];
   }
 
-  const durasiText = ms => {
-    const menit = Math.round(ms / 60000), j = Math.floor(menit / 60), m = menit % 60;
-    return j ? `${j} jam ${m} menit` : `${m} menit`;
-  };
-
-  function render() {
-    const dari = Date.now() - batas[periode] * HARI;
-    const dalam = periode === '1 Hari'
-      ? riwayat.filter(r => r.tanggal === tglLokal())
-      : riwayat.filter(r => periode === 'Kegiatan' || r.mulai >= dari);
-
-    const kelompok = {};
-    dalam.forEach(r => {
-      const k = kelompok[r.nama] || (kelompok[r.nama] = { nama: r.nama, n: 0, ms: 0 });
-      k.n++; k.ms += r.akhir - r.mulai;
+  function rangkum(selesai) {
+    const grup = new Map();
+    selesai.forEach(c => {
+      const [kunci, judul] = kelompok(c), nama = c.nama.toLowerCase(), menit = durasi(c);
+      if (!grup.has(kunci)) grup.set(kunci, { judul, jumlah: 0, menit: 0, per: new Map() });
+      const g = grup.get(kunci), p = g.per.get(nama) || { nama: c.nama, jumlah: 0, menit: 0 };
+      g.jumlah++; g.menit += menit; p.jumlah++; p.menit += menit;
+      g.per.set(nama, p);
     });
-    const daftar = Object.values(kelompok).sort((a, b) => b.ms - a.ms);
-    const total = dalam.reduce((s, r) => s + (r.akhir - r.mulai), 0);
-    const maks = daftar[0] ? daftar[0].ms : 1;
-
-    document.getElementById('hasilRingkasan').textContent = daftar.length
-      ? `${dalam.length} kegiatan selesai, total ${durasiText(total)}.`
-      : 'Belum ada kegiatan selesai pada periode ini. Hasil muncul setelah kegiatan selesai dan tersimpan selamanya.';
-    document.getElementById('hasilDaftar').innerHTML = daftar.map(k =>
-      `<li><div class="isi"><b>${esc(k.nama)}</b><small>${k.n} kali · ${durasiText(k.ms)}</small>
-        <div class="bar"><span style="width:${Math.round(k.ms / maks * 100)}%"></span></div></div></li>`
-    ).join('');
+    return [...grup.values()].map(g => kotak(
+      `<h2>${g.judul}</h2><p class="kosong">${g.jumlah} kegiatan, total ${teksDurasi(g.menit)}</p>` +
+      [...g.per.values()].sort((a, b) => b.menit - a.menit)
+        .map(p => baris(p.nama, `${p.jumlah} kali, ${teksDurasi(p.menit)}`)).join('')
+    )).join('');
   }
 
-  document.querySelectorAll('#periode button').forEach(b => b.onclick = () => {
-    periode = b.textContent;
-    document.querySelectorAll('#periode button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    render();
-  });
+  function tampilHasil() {
+    const selesai = data.filter(c => c.akhir && c.akhir <= Date.now()).sort((a, b) => mulaiMs(b) - mulaiMs(a));
+    $('isiHasil').innerHTML = !selesai.length
+      ? kotak('<p class="kosong">Belum ada hasil. Hasil muncul setelah kegiatan selesai.</p>')
+      : periode !== 'Kegiatan' ? rangkum(selesai)
+      : kotak(selesai.map(c => baris(c.nama,
+          `${tgl(new Date(mulaiMs(c)), pendek)}, ${c.jam} sampai ${jamDari(c.akhir)} (${teksDurasi(durasi(c))})`,
+          c.info)).join(''));
+  }
 
-  return { arsipkan, render };
+  document.querySelectorAll('#periode button').forEach(b =>
+    b.addEventListener('click', () => { periode = b.textContent; tampilHasil(); }));
+  document.querySelector('[data-go="hasil"]').addEventListener('click', tampilHasil);
+  setInterval(tampilHasil, 20000);
+  tampilHasil();
 })();
