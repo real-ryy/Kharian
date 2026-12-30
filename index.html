@@ -45,25 +45,17 @@
     </div>
   </section>
   <section id="hasil" class="screen" hidden>
-    <div class="box">
-      <h2>Hasil</h2>
-      <div class="chips" id="periode">
-        <button aria-pressed="true">Kegiatan</button><button aria-pressed="false">1 Hari</button><button aria-pressed="false">1 Minggu</button><button aria-pressed="false">1 Bulan</button><button aria-pressed="false">1 Tahun</button>
-      </div>
-      <p class="kosong" id="hasilRingkasan"></p>
+    <div class="box"><h2>Laporan AI</h2><p class="kosong">Laporan dari AI akan tampil di sini (Langkah 8).</p></div>
+    <h2>Hasil</h2>
+    <div class="chips" id="periode">
+      <button aria-pressed="true">Kegiatan</button><button aria-pressed="false">1 Hari</button><button aria-pressed="false">1 Minggu</button><button aria-pressed="false">1 Bulan</button><button aria-pressed="false">1 Tahun</button>
     </div>
-    <div class="box"><ol id="hasilDaftar" class="ringkas"></ol></div>
+    <div id="isiHasil"></div>
   </section>
   <section id="ai" class="screen" hidden>
-    <div class="box">
-      <h2>Evaluasi</h2>
-      <p class="kosong" id="aiInfo"></p>
-      <div id="aiPesan" class="percakapan"></div>
-    </div>
-    <div id="aiForm" class="box" hidden>
-      <textarea id="aiBalas" placeholder="Balas saran AI di sini"></textarea>
-      <button class="btn" id="aiKirim">Kirim</button>
-    </div>
+    <div class="box"><h2>Evaluasi</h2><p class="kosong">Saran dari AI muncul setelah semua kegiatan hari ini selesai.</p></div>
+    <textarea disabled placeholder="Balas saran AI di sini (Langkah 9)"></textarea>
+    <button class="btn" disabled>Kirim</button>
   </section>
 </main>
 <nav>
@@ -72,20 +64,18 @@
   <button data-go="ai" aria-current="false">AI</button>
 </nav>
 <script src="alarm.js"></script>
-<script src="hasil.js"></script>
-<script src="ai.js"></script>
 <script src="catatan.js"></script>
+<script src="hasil.js"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-  AI.init();
   const tabs = document.querySelectorAll('nav button'), layar = document.querySelectorAll('.screen');
   tabs.forEach(t => t.onclick = () => {
     layar.forEach(s => s.hidden = s.id !== t.dataset.go);
     tabs.forEach(b => b.setAttribute('aria-current', b === t));
     scrollTo(0, 0);
-    if (t.dataset.go === 'hasil') Hasil.render();
-    if (t.dataset.go === 'ai') AI.render();
   });
+  const chips = document.querySelectorAll('#periode button');
+  chips.forEach(c => c.onclick = () => chips.forEach(b => b.setAttribute('aria-pressed', b === c)));
 </script>
 </body>
 </html>
