@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="style.css">
 <style>
   @media (min-width: 700px) { nav { max-width: 640px; margin: 0 auto; border-left: 1px solid var(--line); border-right: 1px solid var(--line); } }
+  .gel { white-space: pre-wrap; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #e6edeb; }
+  .gel.user { margin-left: 32px; background: var(--teal); color: #fff; }
 </style>
 <title>Kharian</title>
 </head>
@@ -45,12 +47,7 @@
     </div>
   </section>
   <section id="hasil" class="screen" hidden>
-    <div class="box">
-      <h2>Laporan AI</h2>
-      <p id="laporanAI" style="white-space:pre-wrap;margin:0 0 12px">Belum ada laporan.</p>
-      <label>Kunci API Gemini<input type="password" id="kunciAI" placeholder="Tempel kunci di sini"></label>
-      <button class="btn" id="buatLaporan">Buat laporan 7 hari terakhir</button>
-    </div>
+    <div class="box"><h2>Laporan AI</h2><p class="kosong">Laporan dari AI akan tampil di sini (Langkah 8).</p></div>
     <h2>Hasil</h2>
     <div class="chips" id="periode">
       <button aria-pressed="true">Kegiatan</button><button aria-pressed="false">1 Hari</button><button aria-pressed="false">1 Minggu</button><button aria-pressed="false">1 Bulan</button><button aria-pressed="false">1 Tahun</button>
@@ -58,9 +55,15 @@
     <div id="isiHasil"></div>
   </section>
   <section id="ai" class="screen" hidden>
-    <div class="box"><h2>Evaluasi</h2><p class="kosong">Saran dari AI muncul setelah semua kegiatan hari ini selesai.</p></div>
-    <textarea disabled placeholder="Balas saran AI di sini (Langkah 9)"></textarea>
-    <button class="btn" disabled>Kirim</button>
+    <div class="box">
+      <h2>Evaluasi</h2>
+      <p class="kosong" id="aiInfo"></p>
+      <div id="aiPesan"></div>
+    </div>
+    <div id="aiForm" hidden>
+      <textarea id="aiBalas" placeholder="Balas saran AI"></textarea>
+      <button class="btn" id="aiKirim">Kirim</button>
+    </div>
   </section>
 </main>
 <nav>
@@ -74,11 +77,13 @@
 <script src="ai.js"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  AI.init();
   const tabs = document.querySelectorAll('nav button'), layar = document.querySelectorAll('.screen');
   tabs.forEach(t => t.onclick = () => {
     layar.forEach(s => s.hidden = s.id !== t.dataset.go);
     tabs.forEach(b => b.setAttribute('aria-current', b === t));
     scrollTo(0, 0);
+    if (t.dataset.go === 'ai') AI.render();
   });
   const chips = document.querySelectorAll('#periode button');
   chips.forEach(c => c.onclick = () => chips.forEach(b => b.setAttribute('aria-pressed', b === c)));
