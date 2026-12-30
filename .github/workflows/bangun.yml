@@ -62,11 +62,51 @@ jobs:
         run: |
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
 
-      - name: Simpan kunci tanda tangan
-        uses: actions/cache@v4
+      - name: Ambil kunci lama dari cache (kalau masih ada)
+        uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
           key: kunci-debug-kharian
+
+      - name: Siapkan kunci tanda tangan permanen
+        env:
+          SANDI: ${{ secrets.KUNCI_SANDI }}
+        run: |
+          if [ -z "$SANDI" ]; then
+            echo "::error::Secret KUNCI_SANDI belum dibuat."
+            exit 1
+          fi
+          KUNCI="$HOME/kharian.keystore"
+          if [ -f kunci-kharian.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SANDI -in kunci-kharian.enc -out "$KUNCI"
+          else
+            if [ -f ~/.android/debug.keystore ]; then
+              cp ~/.android/debug.keystore "$KUNCI"
+              echo "::notice::Kunci lama dipakai."
+            else
+              keytool -genkeypair -keystore "$KUNCI" -storepass android -keypass android \
+                -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Kharian"
+              echo "::warning::Kunci lama tidak ada."
+            fi
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SANDI -in "$KUNCI" -out kunci-kharian.enc
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add kunci-kharian.enc
+            git commit -m "Simpan kunci tanda tangan permanen"
+            git push
+          fi
+          cat >> android/app/build.gradle <<'EOF'
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file(System.getenv("HOME") + "/kharian.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+          }
+          EOF
 
       - name: Bangun APK
         working-directory: android
