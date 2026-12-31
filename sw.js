@@ -1,4 +1,4 @@
-const CACHE = 'kharian-v2';
+const CACHE = 'kharian-v3';
 const FILES = ['./', 'index.html', 'style.css', 'alarm.js', 'hasil.js', 'ai.js', 'catatan.js', 'manifest.json', 'icon-192%20(1).png', 'icon-512%20(1).png'];
 
 self.addEventListener('install', e => {
@@ -21,6 +21,6 @@ self.addEventListener('fetch', e => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req).then(r => r || Response.error()))
   );
 });
