@@ -1,4 +1,4 @@
-const CACHE = 'kharian-v4';
+const CACHE = 'kharian-v5';
 const FILES = ['./', 'index.html', 'style.css', 'alarm.js', 'hasil.js', 'ai.js', 'catatan.js', 'manifest.json', 'icon-192%20(1).png', 'icon-512%20(1).png'];
 
 self.addEventListener('install', e => {
