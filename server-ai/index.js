@@ -4,7 +4,12 @@ const http = require('http');
 
 const PORT = process.env.PORT || 8787;
 const KUNCI = process.env.GEMINI_API_KEY || '';
-const ASAL_DIIZINKAN = ['https://localhost', 'capacitor://localhost', 'http://localhost'];
+const ASAL_DIIZINKAN = [
+  'https://localhost',
+  'capacitor://localhost',
+  'http://localhost',
+  'https://realryy.my.id'
+];
 // Dicoba berurutan sampai ada yang menjawab. Pastikan nama model sesuai dokumentasi Google AI Studio.
 const MODEL = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
 
