@@ -41,7 +41,6 @@ function ket(c, s) {
 }
 
 function tampil() {
-  data.forEach(c => { if (c.akhir && c.akhir <= Date.now()) Hasil.arsipkan(c); });
   AI.render();
 
   const list = data.filter(c => c.tanggal === $('tanggal').value).sort((a, b) => a.jam.localeCompare(b.jam));
@@ -56,6 +55,13 @@ function tampil() {
           <button data-ubah="${c.id}">Ubah</button><button data-hapus="${c.id}">Hapus</button></div>
       </div></li>`;
   }).join('');
+
+  const selesai = list.filter(c => c.akhir && c.akhir <= Date.now());
+  const menit = selesai.reduce((total, c) => total + Math.max(0, Math.round((c.akhir - mulaiMs(c)) / 60000)), 0);
+  $('totalKegiatan').textContent = list.length;
+  $('totalSelesai').textContent = selesai.length;
+  $('totalDurasi').textContent = menit >= 60 ? `${Math.floor(menit / 60)} j ${menit % 60} m` : `${menit} m`;
+  $('judulAgenda').textContent = $('tanggal').value === tglLokal() ? 'Catatan hari ini' : 'Catatan tanggal dipilih';
 }
 
 function kosongkanForm() {
@@ -108,6 +114,13 @@ $('izinAlarm').onclick = Alarm.izin;
 $('tesAlarm').onclick = Alarm.tes;
 
 $('tanggal').value = tglLokal();
+const hariIni = new Date();
+$('tanggalHeader').textContent = hariIni.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
+$('tambahCepat').onclick = () => {
+  kosongkanForm();
+  $('nama').focus();
+  document.getElementById('formCatatan').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
 tampil();
 Alarm.mulai(data);
 setInterval(tampil, 20000);
