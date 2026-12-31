@@ -2,14 +2,19 @@ const KUNCI = 'kharian-catatan';
 const $ = id => document.getElementById(id);
 let data = [], editId = null;
 
-try { data = JSON.parse(localStorage.getItem(KUNCI)) || []; } catch (e) { data = []; }
+try {
+  const raw = JSON.parse(localStorage.getItem(KUNCI));
+  data = Array.isArray(raw) ? raw : [];
+} catch (e) {
+  data = [];
+}
 window.dataKharian = data;
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
 const simpanData = () => {
   localStorage.setItem(KUNCI, JSON.stringify(data));
   window.dataKharian = data;
-  Alarm.sinkron(data);
+  if (typeof Alarm !== 'undefined') Alarm.sinkron(data);
 };
 const tglLokal = () => {
   const d = new Date();
@@ -17,7 +22,7 @@ const tglLokal = () => {
 };
 const jamDari = ms => new Date(ms).toTimeString().slice(0, 5);
 const mulaiMs = c => new Date(c.tanggal + 'T' + c.jam).getTime();
-const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Jam selesai yang lebih awal dari jam mulai dianggap keesokan harinya.
 function hitungAkhir(tanggal, jam, jamS) {
@@ -41,8 +46,7 @@ function ket(c, s) {
 }
 
 function tampil() {
-  data.forEach(c => { if (c.akhir && c.akhir <= Date.now()) Hasil.arsipkan(c); });
-  AI.render();
+  if (typeof AI !== 'undefined') AI.render();
 
   const list = data.filter(c => c.tanggal === $('tanggal').value).sort((a, b) => a.jam.localeCompare(b.jam));
   $('sesiInfo').textContent = 'Belum ada catatan untuk tanggal ini.';
@@ -50,7 +54,7 @@ function tampil() {
   $('daftar').innerHTML = list.map((c, i) => {
     const s = statusDari(c);
     return `<li class="${s}"><span class="no">${i + 1}</span>
-      <div class="isi"><b>${c.jam} ${esc(c.nama)}</b>${c.info ? `<small>${esc(c.info)}</small>` : ''}
+      <div class="isi"><b>${esc(c.jam)} ${esc(c.nama)}</b>${c.info ? `<small>${esc(c.info)}</small>` : ''}
         <small class="st ${s}">${ket(c, s)}</small>
         <div class="aksi">${s === 'berlangsung' ? `<button class="utama" data-selesai="${c.id}">Selesai</button>` : ''}
           <button data-ubah="${c.id}">Ubah</button><button data-hapus="${c.id}">Hapus</button></div>
@@ -84,13 +88,14 @@ $('tanggal').onchange = tampil;
 $('daftar').onclick = e => {
   const { ubah, hapus, selesai } = e.target.dataset;
   if (selesai) {
-    data.find(x => x.id == selesai).akhir = Date.now();
-    simpanData(); tampil();
+    const c = data.find(x => x.id == selesai);
+    if (c) { c.akhir = Date.now(); simpanData(); tampil(); }
   }
   if (ubah) {
     const c = data.find(x => x.id == ubah);
+    if (!c) return;
     editId = c.id;
-    $('nama').value = c.nama; $('info').value = c.info; $('tanggal').value = c.tanggal;
+    $('nama').value = c.nama; $('info').value = c.info || ''; $('tanggal').value = c.tanggal;
     $('jam').value = c.jam; $('jamSelesai').value = c.akhir ? jamDari(c.akhir) : '';
     $('alarm').checked = c.alarm !== false;
     $('judulForm').textContent = 'Ubah catatan';
@@ -99,6 +104,7 @@ $('daftar').onclick = e => {
     $('nama').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   if (hapus && confirm('Hapus catatan ini?')) {
+    if (editId == hapus) kosongkanForm();
     data = data.filter(x => x.id != hapus);
     simpanData(); tampil();
   }
