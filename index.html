@@ -3,75 +3,131 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#18332f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kharian">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192%20(1).png">
 <link rel="stylesheet" href="style.css">
-<style>
-  @media (min-width: 700px) { nav { max-width: 640px; margin: 0 auto; border-left: 1px solid var(--line); border-right: 1px solid var(--line); } }
-  .gel { white-space: pre-wrap; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #e6edeb; }
-  .gel.user { margin-left: 32px; background: var(--teal); color: #fff; }
-</style>
 <title>Kharian</title>
 </head>
 <body>
-<header><h1>Kharian</h1></header>
+<header>
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">K</div>
+    <div>
+      <h1>Kharian</h1>
+      <p>Rencana harianmu</p>
+    </div>
+  </div>
+  <div class="today-pill" id="tanggalHeader"></div>
+</header>
 <main>
   <section id="catatan" class="screen">
-    <div class="box">
-      <h2 id="judulForm">Catatan baru</h2>
-      <label>Nama kegiatan<input id="nama" placeholder="Contoh: Olahraga pagi"></label>
-      <label>Penjelasan<textarea id="info" placeholder="Opsional"></textarea></label>
-      <label>Tanggal<input type="date" id="tanggal"></label>
-      <label>Jam mulai<input type="time" id="jam"></label>
-      <label>Jam selesai (opsional)<input type="time" id="jamSelesai"></label>
-      <label><input type="checkbox" id="alarm" checked style="display:inline;width:auto;margin:0 8px 0 0">Alarm bunyi dan getar saat mulai dan selesai</label>
-      <button class="btn" id="simpan">Simpan catatan</button>
-      <button class="btn pucat" id="batal" hidden>Batal</button>
-    </div>
-    <div class="box">
-      <h2>Sesi</h2>
-      <p class="kosong" id="sesiInfo"></p>
-      <ol id="daftar"></ol>
-    </div>
-    <div class="box">
-      <h2>Alarm</h2>
-      <p class="kosong" id="alarmInfo">Ketuk Izinkan alarm, lalu Tes alarm.</p>
-      <div class="aksi">
-        <button class="utama" id="izinAlarm">Izinkan alarm</button>
-        <button id="tesAlarm">Tes alarm 1 menit</button>
+    <div class="hero">
+      <div>
+        <p class="eyebrow">Hari ini</p>
+        <h2 id="sapaan">Atur ritme harimu</h2>
       </div>
+      <button class="icon-btn" id="tambahCepat" aria-label="Tambah kegiatan">+</button>
+    </div>
+
+    <div class="stats" id="ringkasan">
+      <div class="stat">
+        <span class="stat-icon" aria-hidden="true">◷</span>
+        <div><strong id="totalKegiatan">0</strong><small>Kegiatan</small></div>
+      </div>
+      <div class="stat">
+        <span class="stat-icon mint" aria-hidden="true">✓</span>
+        <div><strong id="totalSelesai">0</strong><small>Selesai</small></div>
+      </div>
+      <div class="stat">
+        <span class="stat-icon peach" aria-hidden="true">⌁</span>
+        <div><strong id="totalDurasi">0 m</strong><small>Total waktu</small></div>
+      </div>
+    </div>
+
+    <div class="content-grid">
+      <div class="box plan-card">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Agenda</p>
+            <h2 id="judulAgenda">Catatan harian</h2>
+          </div>
+          <input type="date" id="tanggal" aria-label="Tanggal kegiatan" class="date-inline">
+        </div>
+        <p class="kosong" id="sesiInfo"></p>
+        <ol id="daftar"></ol>
+      </div>
+
+      <aside class="side-column">
+        <div class="box form-card" id="formCatatan">
+          <div class="section-heading">
+            <h2 id="judulForm">Catatan baru</h2>
+            <span class="add-symbol" aria-hidden="true">＋</span>
+          </div>
+          <label>Nama kegiatan<input id="nama" placeholder="Contoh: Olahraga pagi"></label>
+          <label>Penjelasan<textarea id="info" placeholder="Opsional"></textarea></label>
+          <div class="time-grid">
+            <label>Jam mulai<input type="time" id="jam"></label>
+            <label>Jam selesai<input type="time" id="jamSelesai"></label>
+          </div>
+          <label class="check-row"><input type="checkbox" id="alarm" checked><span>Alarm bunyi dan getar saat mulai dan selesai</span></label>
+          <div class="form-actions">
+            <button class="btn" id="simpan">Simpan catatan</button>
+            <button class="btn pucat" id="batal" hidden>Batal</button>
+          </div>
+        </div>
+
+        <div class="box alarm-card">
+          <div class="alarm-top">
+            <span class="alarm-icon" aria-hidden="true">◉</span>
+            <div><h2>Pengingat</h2><p class="kosong" id="alarmInfo">Ketuk Izinkan alarm, lalu Tes alarm.</p></div>
+          </div>
+          <div class="aksi">
+            <button class="utama" id="izinAlarm">Izinkan alarm</button>
+            <button id="tesAlarm">Tes alarm</button>
+          </div>
+        </div>
+      </aside>
     </div>
   </section>
   <section id="hasil" class="screen" hidden>
-    <div class="box">
-      <h2>Laporan AI</h2>
-      <div id="aiKunciBox">
-        <label>Kunci API Gemini<input type="password" id="kunciAI" placeholder="Tempel kunci di sini"></label>
-        <button class="btn" id="simpanKunci">Simpan kunci</button>
-      </div>
-      <p id="laporanAI" style="white-space:pre-wrap"></p>
-      <button class="btn" id="buatLaporan">Buat laporan 7 hari terakhir</button>
-      <button class="btn pucat" id="gantiKunci">Ganti kunci</button>
+    <div class="hero compact">
+      <div><p class="eyebrow">Ringkasan</p><h2>Hasil kegiatanku</h2></div>
     </div>
-    <h2>Hasil</h2>
-    <div class="chips" id="periode">
-      <button aria-pressed="true">Kegiatan</button><button aria-pressed="false">1 Hari</button><button aria-pressed="false">1 Minggu</button><button aria-pressed="false">1 Bulan</button><button aria-pressed="false">1 Tahun</button>
+    <div class="report-grid">
+      <div class="box report-card">
+        <div class="report-heading"><span class="spark" aria-hidden="true">✦</span><div><h2>Laporan AI</h2><p>Ringkasan 7 hari terakhir</p></div></div>
+        <div id="aiKunciBox">
+          <label>Kunci API Gemini<input type="password" id="kunciAI" placeholder="Tempel kunci di sini"></label>
+          <button class="btn" id="simpanKunci">Simpan kunci</button>
+        </div>
+        <p id="laporanAI" class="laporan"></p>
+        <div class="report-actions">
+          <button class="btn" id="buatLaporan">Buat laporan</button>
+          <button class="btn pucat" id="gantiKunci">Ganti kunci</button>
+        </div>
+      </div>
+    </div>
+    <div class="section-heading result-heading">
+      <div><p class="eyebrow">Analisis</p><h2>Waktu yang sudah dijalani</h2></div>
+      <div class="chips" id="periode">
+        <button aria-pressed="true">Kegiatan</button><button aria-pressed="false">1 Hari</button><button aria-pressed="false">1 Minggu</button><button aria-pressed="false">1 Bulan</button><button aria-pressed="false">1 Tahun</button>
+      </div>
     </div>
     <div id="isiHasil"></div>
   </section>
   <section id="ai" class="screen" hidden>
-    <div class="box">
-      <h2>Evaluasi</h2>
-      <p class="kosong" id="aiInfo"></p>
-      <div id="aiPesan"></div>
-    </div>
-    <div id="aiForm" hidden>
-      <textarea id="aiBalas" placeholder="Balas saran AI"></textarea>
-      <button class="btn" id="aiKirim">Kirim</button>
+    <div class="hero compact"><div><p class="eyebrow">Pendamping</p><h2>Evaluasi harian</h2></div></div>
+    <div class="box ai-card">
+      <div class="ai-heading"><span class="ai-avatar" aria-hidden="true">AI</span><div><h2>Teman evaluasi</h2><p class="kosong" id="aiInfo"></p></div></div>
+      <div id="aiPesan" class="ai-messages"></div>
+      <div id="aiForm" class="ai-form" hidden>
+        <textarea id="aiBalas" placeholder="Tulis pesan untuk evaluasi..."></textarea>
+        <button class="send-btn" id="aiKirim" aria-label="Kirim">↗</button>
+      </div>
     </div>
   </section>
 </main>
