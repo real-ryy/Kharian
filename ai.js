@@ -1,10 +1,11 @@
-// AI Kharian: laporan di tab Hasil dan saran di tab AI, langsung ke Gemini.
-// Kunci API ditempel di aplikasi dan disimpan di HP ini. Jangan ditulis di kode.
+// AI Kharian: laporan di tab Hasil dan saran di tab AI, lewat server perantara.
+// Kunci Gemini ada di server, tidak di aplikasi. Pengguna tidak perlu memasukkan apa pun.
 const AI = (() => {
-  const KUNCI_AI = 'kharian-kunci-ai', LAPORAN = 'kharian-laporan-ai';
-  // Dicoba berurutan sampai ada yang menjawab. Daftar ini mengikuti dokumentasi model Google.
-  const MODEL = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
-  const BATAS_WAKTU = 60000; // milidetik untuk setiap model
+  // Alamat server perantara, diakhiri /kharian-ai. Ganti host-nya dengan alamat server Anda.
+  const ALAMAT = 'https://GANTI-SERVER-ANDA.onrender.com/kharian-ai';
+  // Server gratis bangun sekitar satu menit setelah lama tidak dipakai, jadi batasnya lebih lama.
+  const BATAS_WAKTU = 120000;
+  const LAPORAN = 'kharian-laporan-ai';
   const el = id => document.getElementById(id);
   const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const tglLokal = () => {
@@ -14,97 +15,71 @@ const AI = (() => {
   const jamDari = ms => new Date(ms).toTimeString().slice(0, 5);
   let sibuk = false, galat = '';
 
-  const adaKunci = () => !!localStorage.getItem(KUNCI_AI);
   const baca = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
   const kunciChat = () => 'kharian-ai-' + tglLokal();
   const chat = () => baca(kunciChat());
   const simpanChat = a => localStorage.setItem(kunciChat(), JSON.stringify(a));
   const sudahSelesai = c => !!c.akhir && c.akhir <= Date.now();
-  const daftar = list => list.map(c =>
-    `- ${c.tanggal} ${c.jam} sampai ${jamDari(c.akhir)}: ${c.nama}${c.info ? ` (${c.info})` : ''}`).join('\n');
 
-  // Giliran dengan peran yang sama yang berurutan digabung, supaya susunan user dan model tetap rapi.
-  function susunGiliran(kegiatan, a) {
-    const giliran = [];
-    const tambah = (peran, teks) => {
-      const akhir = giliran[giliran.length - 1];
-      if (akhir && akhir.role === peran) akhir.parts[0].text += '\n\n' + teks;
-      else giliran.push({ role: peran, parts: [{ text: teks }] });
-    };
-    tambah('user', 'Kegiatan hari ini:\n' + kegiatan);
-    a.forEach(m => tambah(m.peran === 'ai' ? 'model' : 'user', m.teks));
-    return giliran;
-  }
+  // Pengenal perangkat untuk pembatasan di server. Dibuat sekali, lalu disimpan di HP.
+  const idPerangkat = () => {
+    let id = localStorage.getItem('kharian-perangkat');
+    if (!id) {
+      id = 'hp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem('kharian-perangkat', id);
+    }
+    return id;
+  };
 
-  function pesanGalat(status, j) {
-    if (status === 429) return 'Kuota gratis sedang habis. Coba lagi nanti.';
-    if (status === 404) return 'Model AI tidak tersedia untuk kunci ini.';
-    if (status === 401 || status === 403) return 'Kunci ditolak Gemini. Coba buat kunci baru di AI Studio.';
-    return j.error?.message || 'AI tidak memberi jawaban. Coba lagi.';
-  }
-
-  // Model berikutnya dicoba kalau namanya tidak ada (404), kuota habis (429), server sibuk (5xx), atau terlalu lama.
-  // Galat lain, misalnya jaringan putus, langsung dilaporkan.
-  async function gemini(sistem, contents) {
-    let pesan = 'AI tidak memberi jawaban. Coba lagi.';
-    for (const model of MODEL) {
-      const ctrl = new AbortController();
-      const batas = setTimeout(() => ctrl.abort(), BATAS_WAKTU);
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': localStorage.getItem(KUNCI_AI) },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: sistem }] }, contents }),
-          signal: ctrl.signal
-        });
-        const j = (await res.json().catch(() => ({}))) || {};
-        const teks = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();
-        if (res.ok && teks) return teks;
-        pesan = pesanGalat(res.status, j);
-        if (![404, 429].includes(res.status) && res.status < 500) break;
-      } catch (e) {
-        if (e.name !== 'AbortError') throw e;
-        pesan = 'AI terlalu lama menjawab. Coba lagi.';
-      } finally {
-        clearTimeout(batas);
+  // Mengirim permintaan ke server. Jenis: 'saran' atau 'laporan'.
+  async function panggil(jenis, kegiatan, percakapan) {
+    if (ALAMAT.includes('GANTI')) throw new Error('Alamat server AI belum diisi di ai.js.');
+    const ctrl = new AbortController();
+    const batas = setTimeout(() => ctrl.abort(), BATAS_WAKTU);
+    try {
+      const res = await fetch(ALAMAT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId: idPerangkat(),
+          jenis,
+          kegiatan: kegiatan.map(c => ({ tanggal: c.tanggal, jam: c.jam, selesai: jamDari(c.akhir), nama: c.nama, info: c.info || '' })),
+          percakapan: percakapan.map(m => ({ peran: m.peran, teks: m.teks }))
+        }),
+        signal: ctrl.signal
+      });
+      const j = (await res.json().catch(() => ({}))) || {};
+      if (!res.ok || !j.teks) {
+        const e = new Error(j.galat || 'Layanan AI sedang bermasalah. Coba lagi nanti.');
+        e.kode = res.status;
+        throw e;
       }
+      return j.teks;
+    } finally {
+      clearTimeout(batas);
     }
-    throw new Error(pesan);
   }
 
-  function aturKunci() {
-    el('aiKunciBox').hidden = adaKunci();
-    el('gantiKunci').hidden = !adaKunci();
-  }
-
-  // Kalau Google menolak kunci sebagai tidak valid, kunci dihapus supaya kotak isian muncul lagi.
-  function tanganiGalat(e) {
-    if (e instanceof TypeError) return 'Tidak bisa terhubung. Periksa internet.';
-    if (/api key/i.test(e.message)) {
-      localStorage.removeItem(KUNCI_AI);
-      aturKunci();
-      return 'Kunci API tidak valid. Tempel kunci baru di tab Hasil.';
-    }
+  function galatTeks(e) {
+    if (e.name === 'AbortError') return 'Server terlalu lama menjawab. Mungkin sedang bangun, coba lagi sebentar lagi.';
+    if (e instanceof TypeError) return 'Tidak bisa terhubung ke server. Periksa internet, lalu coba lagi.';
     return e.message;
   }
 
   async function buatLaporan() {
     const kotak = el('laporanAI'), tombol = el('buatLaporan');
-    if (!adaKunci()) { kotak.textContent = 'Tempel kunci API, lalu ketuk Simpan kunci.'; return; }
     const list = baca('kharian-catatan')
       .filter(c => sudahSelesai(c) && c.akhir >= Date.now() - 7 * 86400000)
       .sort((a, b) => (a.tanggal + a.jam).localeCompare(b.tanggal + b.jam));
     if (!list.length) { kotak.textContent = 'Belum ada kegiatan selesai dalam 7 hari terakhir.'; return; }
     tombol.disabled = true;
-    kotak.textContent = 'AI sedang menulis laporan...';
+    kotak.textContent = 'AI sedang menulis laporan. Kalau server baru bangun, ini bisa sampai satu menit.';
     try {
-      const teks = await gemini(
-        'Tulis laporan singkat dalam Bahasa Indonesia, teks biasa tanpa markdown: ringkasan, hal yang sudah baik, dan dua saran.',
-        [{ role: 'user', parts: [{ text: 'Kegiatan saya 7 hari terakhir:\n' + daftar(list) }] }]);
+      const teks = await panggil('laporan', list, []);
       localStorage.setItem(LAPORAN, teks);
       kotak.textContent = teks;
     } catch (e) {
-      kotak.textContent = 'Gagal membuat laporan: ' + tanganiGalat(e);
+      kotak.textContent = 'Gagal membuat laporan: ' + galatTeks(e);
     } finally {
       tombol.disabled = false;
     }
@@ -120,21 +95,17 @@ const AI = (() => {
     const hari = siapEvaluasi();
     if (!hari || sibuk) return;
     galat = '';
-    if (!adaKunci()) { galat = 'Tempel kunci API di tab Hasil dulu.'; return render(); }
     sibuk = true;
     try {
       const a = chat();
       if (pesan) { a.push({ peran: 'user', teks: pesan }); simpanChat(a); }
       render();
-      const saran = await gemini(
-        'Anda pendamping evaluasi kegiatan harian. Jawab dalam Bahasa Indonesia, teks biasa tanpa markdown. ' +
-        'Beri saran singkat, hangat, dan konkret. Jangan menghakimi.',
-        susunGiliran(daftar(hari), a));
+      const saran = await panggil('saran', hari, a);
       a.push({ peran: 'ai', teks: saran });
       simpanChat(a);
     } catch (e) {
-      galat = tanganiGalat(e);
-      if (adaKunci()) galat += ' Ketuk Kirim untuk mencoba lagi.';
+      galat = galatTeks(e);
+      if (e.kode !== 429) galat += ' Ketuk Kirim untuk mencoba lagi.';
     } finally {
       sibuk = false;
       render();
@@ -150,7 +121,7 @@ const AI = (() => {
       return;
     }
     const a = chat();
-    el('aiInfo').textContent = sibuk ? 'Menyusun saran...' : galat;
+    el('aiInfo').textContent = sibuk ? 'Menyusun saran. Kalau server baru bangun, ini bisa sampai satu menit.' : galat;
     el('aiPesan').innerHTML = a.map(m => `<div class="gel ${m.peran}">${esc(m.teks)}</div>`).join('');
     el('aiBalas').disabled = el('aiKirim').disabled = sibuk;
     // Saran pertama diminta otomatis sekali per hari.
@@ -158,25 +129,15 @@ const AI = (() => {
   }
 
   function init() {
+    // Kunci dari versi sebelumnya tidak dipakai lagi, jadi dihapus dari HP ini.
+    localStorage.removeItem('kharian-kunci-ai');
     el('laporanAI').textContent = localStorage.getItem(LAPORAN) || 'Belum ada laporan.';
-    aturKunci();
-    el('simpanKunci').onclick = () => {
-      const kunci = el('kunciAI').value.trim();
-      if (!kunci) { el('laporanAI').textContent = 'Tempel kuncinya dulu.'; return; }
-      localStorage.setItem(KUNCI_AI, kunci);
-      el('kunciAI').value = '';
-      galat = '';
-      aturKunci();
-      el('laporanAI').textContent = localStorage.getItem(LAPORAN) || 'Kunci tersimpan. Ketuk Buat laporan.';
-    };
-    el('gantiKunci').onclick = () => { localStorage.removeItem(KUNCI_AI); aturKunci(); };
     el('buatLaporan').onclick = buatLaporan;
     el('aiKirim').onclick = () => {
       const teks = el('aiBalas').value.trim();
       const a = chat(), terakhir = a[a.length - 1];
       // Kosong hanya boleh dikirim untuk mengulang balasan yang gagal, atau untuk meminta saran pertama.
       if (!teks && terakhir && terakhir.peran === 'ai') return;
-      if (!adaKunci()) { galat = 'Tempel kunci API di tab Hasil dulu.'; return render(); }
       el('aiBalas').value = '';
       kirim(teks);
     };
