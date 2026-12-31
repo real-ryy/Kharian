@@ -23,9 +23,10 @@ jobs:
 
       - name: Salin berkas situs ke folder www
         run: |
+          rm -rf www
           mkdir -p www
           cp *.html *.css *.js *.png *.json www/
-          rm -f www/package.json www/package-lock.json www/capacitor.config.json
+          rm -f www/package.json www/package-lock.json www/capacitor.config.json www/index.js www/sw.js
           sed -i '/serviceWorker/d' www/index.html
 
       - name: Pasang Capacitor dan buat proyek Android
@@ -60,7 +61,26 @@ jobs:
 
       - name: Tambah izin alarm, getar, dan notifikasi
         run: |
-          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          with open(p, 'r', encoding='utf-8') as f:
+              isi = f.read()
+          izin = [
+              'android.permission.SCHEDULE_EXACT_ALARM',
+              'android.permission.USE_EXACT_ALARM',
+              'android.permission.VIBRATE',
+              'android.permission.POST_NOTIFICATIONS',
+          ]
+          tambahan = ''.join(
+              f'    <uses-permission android:name="{i}" />\n'
+              for i in izin if i not in isi
+          )
+          if tambahan:
+              assert '</manifest>' in isi, 'Tag </manifest> tidak ditemukan.'
+              isi = isi.replace('</manifest>', tambahan + '</manifest>', 1)
+              with open(p, 'w', encoding='utf-8') as f:
+                  f.write(isi)
+          PY
 
       - name: Ambil kunci lama dari cache (kalau masih ada)
         uses: actions/cache/restore@v4
