@@ -1,9 +1,9 @@
 // AI Kharian: laporan di tab Hasil dan saran di tab AI, lewat server perantara.
 // Kunci Gemini ada di server, tidak di aplikasi. Pengguna tidak perlu memasukkan apa pun.
 const AI = (() => {
-  // Alamat server perantara, diakhiri /kharian-ai. Ganti host-nya dengan alamat server Anda.
-  const ALAMAT = 'https://GANTI-SERVER-ANDA.onrender.com/kharian-ai';
-  // Server gratis bangun sekitar satu menit setelah lama tidak dipakai, jadi batasnya lebih lama.
+  // Alamat server perantara Vercel, diakhiri /api/kharian-ai.
+  const ALAMAT = 'https://kharian-1eth2xxzm-kharian1.vercel.app/api/kharian-ai';
+  // Beri batas waktu cukup panjang untuk proses awal server dan percobaan beberapa model.
   const BATAS_WAKTU = 120000;
   const LAPORAN = 'kharian-laporan-ai';
   const el = id => document.getElementById(id);
@@ -26,7 +26,7 @@ const AI = (() => {
   const kunciChat = () => 'kharian-ai-' + tglLokal();
   const chat = () => baca(kunciChat());
   const simpanChat = a => localStorage.setItem(kunciChat(), JSON.stringify(a));
-  const sudahSelesai = c => !!c.akhir && c.akhir <= Date.now();
+  const sudahSelesai = c => !!c && !!c.akhir && c.akhir <= Date.now();
 
   // Pengenal perangkat untuk pembatasan di server. Dibuat sekali, lalu disimpan di HP.
   const idPerangkat = () => {
@@ -68,7 +68,7 @@ const AI = (() => {
   }
 
   function galatTeks(e) {
-    if (e.name === 'AbortError') return 'Server terlalu lama menjawab. Mungkin sedang bangun, coba lagi sebentar lagi.';
+    if (e.name === 'AbortError') return 'Server terlalu lama menjawab. Coba lagi sebentar lagi.';
     if (e instanceof TypeError) return 'Tidak bisa terhubung ke server. Periksa internet, lalu coba lagi.';
     return e.message;
   }
@@ -80,7 +80,7 @@ const AI = (() => {
       .sort((a, b) => (a.tanggal + a.jam).localeCompare(b.tanggal + b.jam));
     if (!list.length) { kotak.textContent = 'Belum ada kegiatan selesai dalam 7 hari terakhir.'; return; }
     tombol.disabled = true;
-    kotak.textContent = 'AI sedang menulis laporan. Kalau server baru bangun, ini bisa sampai satu menit.';
+    kotak.textContent = 'AI sedang menulis laporan. Tunggu sebentar...';
     try {
       const teks = await panggil('laporan', list, []);
       localStorage.setItem(LAPORAN, teks);
@@ -94,7 +94,7 @@ const AI = (() => {
 
   // Null kalau belum ada kegiatan hari ini, atau belum semuanya selesai.
   function siapEvaluasi() {
-    const hari = baca('kharian-catatan').filter(c => c.tanggal === tglLokal());
+    const hari = baca('kharian-catatan').filter(c => c && c.tanggal === tglLokal());
     return hari.length && hari.every(c => sudahSelesai(c)) ? hari : null;
   }
 
@@ -128,7 +128,7 @@ const AI = (() => {
       return;
     }
     const a = chat();
-    el('aiInfo').textContent = sibuk ? 'Menyusun saran. Kalau server baru bangun, ini bisa sampai satu menit.' : galat;
+    el('aiInfo').textContent = sibuk ? 'Menyusun saran. Tunggu sebentar...' : galat;
     el('aiPesan').innerHTML = a.map(m => `<div class="gel ${m.peran}">${esc(m.teks)}</div>`).join('');
     el('aiBalas').disabled = el('aiKirim').disabled = sibuk;
     // Saran pertama diminta otomatis sekali per hari hanya saat tab AI dibuka.
