@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   ipa:
@@ -17,9 +17,10 @@ jobs:
 
       - name: Salin berkas situs ke folder www
         run: |
+          rm -rf www
           mkdir -p www
           cp *.html *.css *.js *.png *.json www/
-          rm -f www/package.json www/package-lock.json www/capacitor.config.json
+          rm -f www/package.json www/package-lock.json www/capacitor.config.json www/index.js www/sw.js
           sed -i '' '/serviceWorker/d' www/index.html
 
       - name: Pasang Capacitor dan buat proyek iOS
@@ -31,14 +32,22 @@ jobs:
       - name: Bangun arsip tanpa tanda tangan
         working-directory: ios/App
         run: |
-          xcodebuild -scheme App -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Kharian.xcarchive" \
-            archive CODE_SIGNING_ALLOWED=NO
+          if [ -d App.xcworkspace ]; then
+            xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+              -destination 'generic/platform=iOS' \
+              -archivePath "$RUNNER_TEMP/Kharian.xcarchive" \
+              archive CODE_SIGNING_ALLOWED=NO
+          else
+            xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+              -destination 'generic/platform=iOS' \
+              -archivePath "$RUNNER_TEMP/Kharian.xcarchive" \
+              archive CODE_SIGNING_ALLOWED=NO
+          fi
 
       - name: Susun berkas IPA
         run: |
           cd "$RUNNER_TEMP"
+          rm -rf Payload Kharian.ipa
           mkdir -p Payload
           cp -R Kharian.xcarchive/Products/Applications/App.app Payload/
           zip -r Kharian.ipa Payload
