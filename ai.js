@@ -7,7 +7,7 @@ const AI = (() => {
   const BATAS_WAKTU = 120000;
   const LAPORAN = 'kharian-laporan-ai';
   const el = id => document.getElementById(id);
-  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const tglLokal = () => {
     const d = new Date();
     return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -15,7 +15,14 @@ const AI = (() => {
   const jamDari = ms => new Date(ms).toTimeString().slice(0, 5);
   let sibuk = false, galat = '';
 
-  const baca = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+  const baca = k => {
+    try {
+      const v = JSON.parse(localStorage.getItem(k));
+      return Array.isArray(v) ? v : [];
+    } catch (e) {
+      return [];
+    }
+  };
   const kunciChat = () => 'kharian-ai-' + tglLokal();
   const chat = () => baca(kunciChat());
   const simpanChat = a => localStorage.setItem(kunciChat(), JSON.stringify(a));
@@ -24,7 +31,7 @@ const AI = (() => {
   // Pengenal perangkat untuk pembatasan di server. Dibuat sekali, lalu disimpan di HP.
   const idPerangkat = () => {
     let id = localStorage.getItem('kharian-perangkat');
-    if (!id) {
+    if (!id || !/^[A-Za-z0-9-]{8,128}$/.test(id)) {
       id = 'hp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
       localStorage.setItem('kharian-perangkat', id);
     }
@@ -124,8 +131,9 @@ const AI = (() => {
     el('aiInfo').textContent = sibuk ? 'Menyusun saran. Kalau server baru bangun, ini bisa sampai satu menit.' : galat;
     el('aiPesan').innerHTML = a.map(m => `<div class="gel ${m.peran}">${esc(m.teks)}</div>`).join('');
     el('aiBalas').disabled = el('aiKirim').disabled = sibuk;
-    // Saran pertama diminta otomatis sekali per hari.
-    if (!a.length && !sibuk && !galat) kirim('');
+    // Saran pertama diminta otomatis sekali per hari hanya saat tab AI dibuka.
+    const layarAi = el('ai');
+    if (!a.length && !sibuk && !galat && layarAi && !layarAi.hidden) kirim('');
   }
 
   function init() {
