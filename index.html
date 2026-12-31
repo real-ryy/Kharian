@@ -76,11 +76,11 @@
   <button data-go="ai" aria-current="false">AI</button>
 </nav>
 <script src="alarm.js"></script>
+<script src="ai.js"></script>
 <script src="catatan.js"></script>
 <script src="hasil.js"></script>
-<script src="ai.js"></script>
 <script>
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   AI.init();
   const tabs = document.querySelectorAll('nav button'), layar = document.querySelectorAll('.screen');
   tabs.forEach(t => t.onclick = () => {
