@@ -5,14 +5,14 @@ const http = require('http');
 const PORT = process.env.PORT || 8787;
 const KUNCI = process.env.GEMINI_API_KEY || '';
 const ASAL_DIIZINKAN = ['https://localhost', 'capacitor://localhost', 'http://localhost'];
-// Dicoba berurutan sampai ada yang menjawab. Daftar ini mengikuti dokumentasi model Google.
+// Dicoba berurutan sampai ada yang menjawab. Pastikan nama model sesuai dokumentasi Google AI Studio.
 const MODEL = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
 
 const DUA_PULUH_EMPAT_JAM = 24 * 60 * 60 * 1000;
 const BATAS_PERANGKAT = 10;    // permintaan per perangkat dalam 24 jam
 const BATAS_TOTAL = 500;       // total permintaan seluruh aplikasi dalam 24 jam
 const MAKS_BODI = 100000;      // ukuran maksimum body, dalam byte
-const BATAS_MODEL_MS = 40000;  // batas waktu untuk setiap model
+const BATAS_MODEL_MS = 25000;  // batas waktu untuk setiap model (3 x 25s muat dalam batas klien 120s)
 
 const SISTEM_SARAN = `Anda pendamping evaluasi kegiatan harian dalam Bahasa Indonesia.
 Beri saran singkat, hangat, dan konkret berdasarkan daftar kegiatan hari ini.
@@ -26,7 +26,8 @@ const catatan = new Map();
 function jumlah(kunci) {
   const kini = Date.now();
   const arr = (catatan.get(kunci) || []).filter(t => kini - t < DUA_PULUH_EMPAT_JAM);
-  catatan.set(kunci, arr);
+  if (arr.length) catatan.set(kunci, arr);
+  else catatan.delete(kunci);
   return arr.length;
 }
 
@@ -48,6 +49,7 @@ function galatPengguna(pesan) {
 }
 
 function kirimJson(res, kode, data) {
+  if (res.headersSent || res.writableEnded) return;
   res.writeHead(kode, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
 }
@@ -103,7 +105,8 @@ async function tanyaGemini(sistem, contents) {
 }
 
 http.createServer((req, res) => {
-  req.on('error', () => {}); // klien yang putus di tengah jalan tidak boleh menjatuhkan server
+  req.on('error', () => {});
+  res.on('error', () => {});
   const asal = req.headers.origin || '';
   if (ASAL_DIIZINKAN.includes(asal)) {
     res.setHeader('Access-Control-Allow-Origin', asal);
@@ -111,14 +114,18 @@ http.createServer((req, res) => {
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   }
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  if (req.method === 'HEAD' && req.url === '/') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(); }
   if (req.method === 'GET' && req.url === '/') return kirimJson(res, 200, { status: 'ok' });
   if (req.method !== 'POST' || req.url !== '/kharian-ai') { res.writeHead(404); return res.end(); }
 
   const bagian = [];
   let panjang = 0;
+  let terlaluBesar = false;
   req.on('data', b => {
+    if (terlaluBesar) return;
     panjang += b.length;
     if (panjang > MAKS_BODI) {
+      terlaluBesar = true;
       kirimJson(res, 413, { galat: 'Permintaan terlalu besar.' });
       req.destroy();
       return;
@@ -126,6 +133,7 @@ http.createServer((req, res) => {
     bagian.push(b);
   });
   req.on('end', async () => {
+    if (terlaluBesar) return;
     let data;
     try {
       data = JSON.parse(Buffer.concat(bagian).toString('utf8'));
