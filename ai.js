@@ -1,8 +1,8 @@
 // AI Kharian: laporan di tab Hasil dan saran di tab AI, lewat server perantara.
 // Kunci Gemini ada di server, tidak di aplikasi. Pengguna tidak perlu memasukkan apa pun.
 const AI = (() => {
-  // Alamat server perantara Vercel (cabang main), diakhiri /api/kharian-ai.
-  const ALAMAT = 'https://kharian-ai-git-main-kharian1.vercel.app/api/kharian-ai';
+  // Alamat server perantara Vercel (produksi), diakhiri /api/kharian-ai.
+  const ALAMAT = 'https://kharian-ai.vercel.app/api/kharian-ai';
   // Beri batas waktu cukup panjang untuk proses awal server dan percobaan beberapa model.
   const BATAS_WAKTU = 120000;
   const LAPORAN = 'kharian-laporan-ai';
@@ -129,7 +129,7 @@ const AI = (() => {
     }
     const a = chat();
     el('aiInfo').textContent = sibuk ? 'Menyusun saran. Tunggu sebentar...' : galat;
-    el('aiPesan').innerHTML = a.map(m => `<div class="gel ${m.peran}">${esc(m.teks)}</div>`).join('');
+    el('aiPesan').innerHTML = a.map(m => `<div class="gel ${esc(m.peran === 'user' ? 'user' : 'ai')}">${esc(m.teks)}</div>`).join('');
     el('aiBalas').disabled = el('aiKirim').disabled = sibuk;
     // Saran pertama diminta otomatis sekali per hari hanya saat tab AI dibuka.
     const layarAi = el('ai');
